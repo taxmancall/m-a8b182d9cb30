@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>산후도우미 매출 시뮬레이터 v1.1</title>
+<title>산후도우미 매출 시뮬레이터 v1.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -75,9 +75,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,.sw input:focus-vi
 .chk b{flex:none;font-size:11px;padding:2px 8px;border-radius:99px;color:#fff;margin-top:1px;white-space:nowrap}
 .chk.ok b{background:var(--ok)} .chk.warn b{background:var(--warn)} .chk.bad b{background:var(--bad)}
 .pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff}
-.pill.ok{background:var(--ok)} .pill.bad{background:var(--bad)}
+.pill.ok{background:var(--ok)} .pill.bad{background:var(--bad)} .pill.na{background:var(--muted)}
 .tblwrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px}
+table input[type=number]{min-width:110px;text-align:right;padding:6px 8px;min-height:34px;font-size:14px}
+table input.pc{min-width:70px}
 th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:500}
@@ -115,8 +117,8 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
 <body>
 <div class="wrap">
   <header>
-    <h1>산후도우미 매출 시뮬레이터 <span class="tag">v1.1</span></h1>
-    <p>사업장마다 관리사 인건비를 입력해 바우처 매출을 산출하고, 전체 탭에서 합산해 비교합니다. 일반·교육원 매출은 있는 사업장만 켜세요. 금액 단위는 원, 기간은 1개월 기준입니다.</p>
+    <h1>산후도우미 매출 시뮬레이터 <span class="tag">v1.2</span></h1>
+    <p>업체가 준 인건비(관리사·교육원 강사·본사 직원·대표이사 급여)를 사업장별로 입력하면, 관리사 인건비로 바우처 매출을 산출하고 전체 탭에서 합산합니다. 일반·교육원 매출은 있는 사업장만 켜세요. 금액 단위는 원, 기간은 1개월 기준입니다.</p>
   </header>
 
   <nav class="tabs" id="tabs" aria-label="사업장 선택"></nav>
@@ -132,9 +134,17 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
 
   <!-- 전체 -->
   <div id="view-all" class="stack">
+    <section class="panel" aria-labelledby="h-grid">
+      <div class="head">
+        <h2 id="h-grid">사업장별 인건비 입력 <span class="tag">→ 바우처 매출 예상</span></h2>
+        <span class="cite">바우처 매출 예상 = 관리사 인건비 ÷ 인건비율</span>
+      </div>
+      <div class="tblwrap"><table id="in-grid"></table></div>
+      <p class="hint">업체가 준 월 인건비를 사업장마다 입력하세요. 상품 종류, 소득유형, 일반·교육원 매출, 규정 점검은 각 사업장 탭에서 설정합니다. 대표이사 급여는 법인만 입력하세요.</p>
+    </section>
     <section class="panel" aria-labelledby="h-all">
       <div class="head">
-        <h2 id="h-all">사업장별 비교 <span class="tag">전체 합산</span></h2>
+        <h2 id="h-all">사업장별 점검 <span class="tag">전체 합산</span></h2>
         <span class="cite">사업장 이름을 누르면 해당 사업장 입력 화면으로 이동합니다.</span>
       </div>
       <div class="tblwrap"><table id="all-table"></table></div>
@@ -153,23 +163,34 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="h-w">
+      <div class="head">
+        <h2 id="h-w">인건비 <span class="tag">업체 제공</span></h2>
+        <label class="sw"><input id="sw-corp" type="checkbox"><span class="slider"></span><span id="sw-corp-t">개인사업자</span></label>
+      </div>
+      <div class="grid">
+        <label class="f" for="in-total">관리사 인건비 (월 합계, 원)<input id="in-total" type="number" min="0" step="10000"></label>
+        <label class="f" for="in-wageE">교육원 강사 인건비 (월 합계, 원)<input id="in-wageE" type="number" min="0" step="10000"></label>
+        <label class="f" for="in-wageH">본사 직원 인건비 (월 합계, 원)<input id="in-wageH" type="number" min="0" step="10000"></label>
+        <label class="f" id="ceo-wrap" for="in-ceo" hidden>대표이사 급여 (월, 원, 법인)<input id="in-ceo" type="number" min="0" step="10000"></label>
+      </div>
+      <p class="hint">이 중 바우처 매출을 만드는 것은 관리사 인건비뿐이고, 교육원 강사·본사 직원·대표이사 급여는 비용으로만 반영됩니다. 법인이면 오른쪽 스위치를 켜 대표이사 급여를 입력하세요. 전체 탭에서 모든 사업장의 인건비를 한 표로 입력할 수도 있습니다.</p>
+      <div class="grid">
+        <label class="f" for="in-ratio">인건비율 (관리사 인건비 ÷ 바우처 매출, %)<input id="in-ratio" type="number" min="1" max="100" step="0.5"></label>
+        <label class="f" for="in-n">관리사 수 (명, 선택)<input id="in-n" type="number" min="0" step="1"></label>
+        <label class="f" for="in-days">1인당 월 가동일수 (일, 선택)<input id="in-days" type="number" min="1" max="31" step="1"></label>
+        <label class="f" for="in-er">사업주 4대보험·퇴직충당금 (총 인건비 대비 %, 선택)<input id="in-er" type="number" min="0" max="100" step="0.1"></label>
+      </div>
+      <p class="hint">지침상 제공인력 임금은 일반(표준) 가격의 75% 이상, 관리·운영비는 서비스 가격의 25% 이내입니다(p.88). 인건비율 75%는 규정 하한을 정확히 맞춘 경우이고, 실제 비율을 알면 그 값을 입력하세요. 관리사 수와 가동일수는 1인 1일 임금 점검에만 쓰이며, 모르면 비워 두세요(0). 그 점검만 건너뜁니다.</p>
+    </section>
+
     <section class="panel" aria-labelledby="h-v">
       <div class="head">
         <h2 id="h-v">바우처 매출 <span class="tag">기본</span></h2>
         <span class="cite">근거: 2026 산모·신생아 건강관리 지원사업 안내 p.49~52, p.88, p.101~104</span>
       </div>
 
-      <p class="sub">① 관리사 인건비 입력</p>
-      <div class="grid">
-        <label class="f" for="in-n">관리사 수 (명)<input id="in-n" type="number" min="0" step="1"></label>
-        <label class="f" for="in-wage">1인당 월 임금 (원, 세전 지급액)<input id="in-wage" type="number" min="0" step="10000"></label>
-        <label class="f" for="in-days">1인당 월 가동일수 (일)<input id="in-days" type="number" min="1" max="31" step="1"></label>
-        <label class="f" for="in-ratio">인건비율 (인건비 ÷ 바우처 매출, %)<input id="in-ratio" type="number" min="1" max="100" step="0.5"></label>
-        <label class="f" for="in-er">사업주 4대보험·퇴직충당금 (인건비 대비 %)<input id="in-er" type="number" min="0" max="100" step="0.1"></label>
-      </div>
-      <p class="hint">지침상 제공인력 임금은 일반(표준) 가격의 75% 이상, 관리·운영비는 서비스 가격의 25% 이내입니다(p.88). 인건비율 75%는 규정 하한을 정확히 맞춘 경우이고, 임금을 더 주는 사업장은 실제 비율을 입력하세요. 사업주 4대보험·퇴직충당금은 운영비에 포함됩니다.</p>
-
-      <p class="sub">② 대표 상품 선택</p>
+      <p class="sub">① 대표 상품 선택</p>
       <div class="grid">
         <label class="f" for="in-who">제공인력 구분
           <select id="in-who"><option value="일반">일반 제공인력</option><option value="표준">시·군·구 인정 제공인력(표준)</option><option value="가족">시·군·구 인정 제공인력(가족)</option></select></label>
@@ -179,7 +200,7 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
       </div>
       <p class="hint">한 사업장에서 상품을 여러 종류 쓰면 사업장을 나눠 입력하세요.</p>
 
-      <p class="sub">③ 소득 유형 구성비 (정부지원금 평균 산출용)</p>
+      <p class="sub">② 소득 유형 구성비 (정부지원금 평균 산출용)</p>
       <div class="mix">
         <label class="f" for="in-m1">가형 · 자격확인 (%)<input id="in-m1" type="number" min="0" max="100" step="1"></label>
         <label class="f" for="in-m2">통합형 · 소득 150% 이하 (%)<input id="in-m2" type="number" min="0" max="100" step="1"></label>
@@ -189,14 +210,14 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
 
       <p class="sub">산출 결과 (월)</p>
       <div class="out">
-        <div class="kv"><span class="k">총 인건비</span><span class="v" id="o-wage"></span><span class="s" id="o-wage-s"></span></div>
+        <div class="kv"><span class="k">관리사 인건비 (바우처분)</span><span class="v" id="o-wage"></span><span class="s" id="o-wage-s"></span></div>
         <div class="kv main"><span class="k">예상 바우처 매출</span><span class="v" id="o-rev"></span><span class="s" id="o-rev-s"></span></div>
         <div class="kv"><span class="k">정부지원금 매출</span><span class="v" id="o-gov"></span><span class="s" id="o-gov-s"></span></div>
         <div class="kv"><span class="k">본인부담금 매출</span><span class="v" id="o-self"></span><span class="s" id="o-self-s"></span></div>
         <div class="kv"><span class="k">건당 서비스 가격</span><span class="v" id="o-price"></span><span class="s" id="o-price-s"></span></div>
         <div class="kv"><span class="k">월 예상 서비스 건수</span><span class="v" id="o-cnt"></span><span class="s" id="o-cnt-s"></span></div>
-        <div class="kv"><span class="k">관리·운영비 (매출 − 인건비)</span><span class="v" id="o-ops"></span><span class="s" id="o-ops-s"></span></div>
-        <div class="kv"><span class="k">운영비에서 사업주 부담분 차감 후</span><span class="v" id="o-net"></span><span class="s" id="o-net-s"></span></div>
+        <div class="kv"><span class="k">바우처 관리·운영비 재원 (매출 − 관리사 인건비)</span><span class="v" id="o-ops"></span><span class="s" id="o-ops-s"></span></div>
+        <div class="kv"><span class="k">운영비 재원에서 본사 직원·대표이사 급여 차감 후</span><span class="v" id="o-net"></span><span class="s" id="o-net-s"></span></div>
       </div>
 
       <div class="checks" id="checks"></div>
@@ -219,6 +240,11 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
         <label class="sw"><input id="sw-e" type="checkbox"><span class="slider"></span><span id="sw-e-t">사용 안 함</span></label>
       </div>
       <div id="e-body"></div>
+    </section>
+    <section class="panel" aria-labelledby="h-pl">
+      <div class="head"><h2 id="h-pl">손익 요약 <span class="tag">인건비 차감 후</span></h2></div>
+      <div class="tblwrap"><table id="pl"></table></div>
+      <p class="hint">임차료·기타 경비는 포함하지 않았습니다. 사업주 4대보험·퇴직충당금은 총 인건비에 입력한 비율을 곱해 계산합니다. 본사 직원·대표이사 급여를 바우처 관리·운영비로 처리할 수 있는지는 이 화면에서 판단하지 않습니다.</p>
     </section>
   </div>
 
@@ -295,19 +321,22 @@ function calc(s){
   var g = GOV[s.who][s.type];
   var gov = (g.가[pi]*w1+g.통[pi]*w2+g.라[pi]*w3)*1000;
   var self = price-gov;
-  var totalWage = s.n*s.wage;
+  var totalWage = Math.max(0, s.total-(s.useG?s.wageG:0));   /* 바우처 서비스에 해당하는 관리사 인건비 */
+  var hasHeads = s.n>0 && s.days>0;            /* 관리사 수·가동일수를 입력했는지 */
   var ratio = s.ratio/100;
   var rev = ratio>0 ? totalWage/ratio : 0;
   var cnt = price>0 ? rev/price : 0;
   var needMd = cnt*days*staff;                 /* 필요 서비스 인일 */
   var availMd = s.n*s.days;                    /* 가용 인일 */
-  var dailyWage = s.days>0 ? s.wage/s.days : 0;
+  var dailyWage = hasHeads ? totalWage/(s.n*s.days) : null;
   var dailyBase = priceBase/days;              /* 가산 전 1일 가격 */
   var minDaily = WAGE_MIN_RATE*dailyBase/staff;
-  var er = totalWage*s.er/100;
-  return {price:price,priceBase:priceBase,days:days,staff:staff,gov:gov,self:self,
+  var eduWage = s.wageE, ceoWage = s.wageCEO;
+  var allWage = s.total+eduWage+s.wageH+ceoWage;   /* 업체가 준 인건비 전체 */
+  var er = allWage*s.er/100;
+  return {hasHeads:hasHeads,price:price,priceBase:priceBase,days:days,staff:staff,gov:gov,self:self,
     totalWage:totalWage,rev:rev,cnt:cnt,needMd:needMd,availMd:availMd,util:availMd>0?needMd/availMd:0,
-    dailyWage:dailyWage,minDaily:minDaily,ops:rev-totalWage,er:er,net:rev-totalWage-er,
+    dailyWage:dailyWage,minDaily:minDaily,ops:rev-totalWage,er:er,allWage:allWage,eduWage:eduWage,ceoWage:ceoWage,hqWage:s.wageH,net:rev-totalWage-s.wageH-ceoWage,
     govRev:cnt*gov,selfRev:cnt*self,msum:msum,opsRate:rev>0?(rev-totalWage)/rev:0};
 }
 function sumRows(rows){return rows.reduce(function(a,r){return a+(+r.price||0)*(+r.qty||0);},0);}
@@ -315,28 +344,29 @@ function sumEdu(rows){return rows.reduce(function(a,r){return a+(+r.times||0)*(+
 /* 사업장 1곳의 결과 + 규정 충족 여부 */
 function siteResult(s){
   var r=calc(s), g=s.useG?sumRows(s.g):0, e=s.useE?sumEdu(s.e):0;
-  return {s:s,r:r,g:g,e:e,total:r.rev+g+e,
-    wageOk:r.dailyWage>=r.minDaily-1e-6, ratioOk:s.ratio>=75-1e-9};
+  return {s:s,r:r,g:g,e:e,total:r.rev+g+e,profit:r.rev+g+e-r.allWage-r.er,
+    wageOk:r.hasHeads ? r.dailyWage>=r.minDaily-1e-6 : null, ratioOk:s.ratio>=75-1e-9,
+    ok:s.ratio>=75-1e-9 && r.hasHeads!==false && !(r.hasHeads && r.dailyWage<r.minDaily-1e-6)};
 }
 /* 전체 합산: 인일(관리사 수 × 가동일수)로 가중 */
 function aggregate(list){
-  var a={wage:0,minWage:0,md:0,rev:0,g:0,e:0,total:0,n:0};
+  /* 일 임금 점검은 관리사 수·가동일수가 있는 사업장만 합산(wageK) */
+  var a={wage:0,wageK:0,minWage:0,md:0,rev:0,g:0,e:0,total:0,n:0,all:0,er:0,profit:0,mgr:0};
   list.forEach(function(x){
-    var md=x.s.n*x.s.days;
-    a.wage+=x.r.totalWage; a.minWage+=md*x.r.minDaily; a.md+=md;
-    a.rev+=x.r.rev; a.g+=x.g; a.e+=x.e; a.total+=x.total; a.n+=x.s.n;
+    a.wage+=x.r.totalWage; a.rev+=x.r.rev; a.g+=x.g; a.e+=x.e; a.total+=x.total; a.n+=x.s.n; a.all+=x.r.allWage; a.er+=x.r.er; a.profit+=x.profit; a.mgr+=x.s.total;
+    if(x.r.hasHeads){var md=x.s.n*x.s.days; a.wageK+=x.r.totalWage; a.minWage+=md*x.r.minDaily; a.md+=md;}
   });
   a.ratio=a.rev>0?a.wage/a.rev:0;
-  a.dailyWage=a.md>0?a.wage/a.md:0;
-  a.minDaily=a.md>0?a.minWage/a.md:0;
-  a.wageOk=a.wage>=a.minWage-1e-6;
+  a.dailyWage=a.md>0?a.wageK/a.md:null;
+  a.minDaily=a.md>0?a.minWage/a.md:null;
+  a.wageOk=a.md>0 ? a.wageK>=a.minWage-1e-6 : null;
   a.ratioOk=a.rev<=0 || a.ratio*100>=75-1e-9;
   return a;
 }
 
 /* ---- 상태 (사업장 목록) ---- */
 var DEFAULT_SITE = {
-  name:'사업장 1', n:5, wage:2196000, days:20, ratio:75, er:0,
+  name:'사업장 1', total:10980000, wageG:0, wageE:0, wageH:0, corp:false, wageCEO:0, n:0, days:20, ratio:75, er:0,
   who:'일반', type:'A1', per:1, opt:0, m1:0, m2:100, m3:0,
   useG:false, useE:false,
   g:[{name:'부가서비스 (예: 추가 일수·시간)',price:0,qty:0}],
@@ -351,6 +381,7 @@ try{
     if(p&&p.sites&&p.sites.length){
       p.sites=p.sites.map(function(s,i){
         var m=Object.assign(newSite(s.name||('사업장 '+(i+1))),s);
+        if(s.total==null && s.wage!=null) m.total=(s.n||0)*s.wage;
         if(!TYPES[m.type]) m.type='A1';
         return m;
       });
@@ -379,7 +410,7 @@ function fillPer(){
   PER.forEach(function(nm,i){var o=document.createElement('option');o.value=i;o.textContent=nm+' ('+tp.days[i]+'일)';p.appendChild(o);});
   p.value=S.per;
 }
-var NUMS=[['in-n','n'],['in-wage','wage'],['in-days','days'],['in-ratio','ratio'],['in-er','er'],['in-opt','opt'],['in-m1','m1'],['in-m2','m2'],['in-m3','m3']];
+var NUMS=[['in-total','total'],['in-wageE','wageE'],['in-wageH','wageH'],['in-ceo','wageCEO'],['in-n','n'],['in-days','days'],['in-ratio','ratio'],['in-er','er'],['in-opt','opt'],['in-m1','m1'],['in-m2','m2'],['in-m3','m3']];
 function bindNums(){
   NUMS.forEach(function(p){
     var el=$(p[0]), key=p[1];
@@ -389,13 +420,15 @@ function bindNums(){
 function setInputs(){
   NUMS.forEach(function(p){$(p[0]).value=S[p[1]];});
   $('in-who').value=S.who; $('in-type').value=S.type; $('in-name').value=S.name;
+  if(S.wageCEO>0) S.corp=true;
+  $('sw-corp').checked=!!S.corp; $('ceo-wrap').hidden=!S.corp; $('sw-corp-t').textContent=S.corp?'법인':'개인사업자';
 }
 
 /* ---- 사업장 화면 ---- */
 function renderVoucher(){
   var r=calc(S);
   $('o-wage').textContent=won(r.totalWage);
-  $('o-wage-s').textContent=S.n+'명 × '+won(S.wage)+' / 일 임금 '+won(r.dailyWage);
+  $('o-wage-s').textContent=r.hasHeads ? S.n+'명 · 1인 1일 '+won(r.dailyWage) : '업체 제공 금액'+(S.useG&&S.wageG>0?' (일반분 '+won(S.wageG)+' 제외)':'');
   $('o-rev').textContent=won(r.rev);
   $('o-rev-s').textContent='총 인건비 ÷ 인건비율 '+num(S.ratio)+'%';
   $('o-gov').textContent=won(r.govRev);
@@ -410,16 +443,20 @@ function renderVoucher(){
   $('o-ops').textContent=won(r.ops);
   $('o-ops-s').textContent='매출 대비 '+pct(r.opsRate);
   $('o-net').textContent=won(r.net);
-  $('o-net-s').textContent='사업주 부담분 '+won(r.er);
+  $('o-net-s').textContent='본사 직원 '+won(r.hqWage)+(S.corp?' · 대표이사 '+won(r.ceoWage):'');
 
   var h='';
   var mn=Math.round(r.minDaily);
-  if(r.dailyWage>=r.minDaily-1e-6) h+=chk('ok','충족','일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+' 이상입니다. (선택 상품 1일 기준가격 '+won(r.priceBase/r.days)+' × 75% ÷ 투입 인력 '+r.staff+'명)');
-  else h+=chk('bad','미달','일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+'보다 낮습니다. 월 임금 또는 가동일수를 조정하세요.');
+  if(!r.hasHeads) h+=chk('warn','참고','관리사 수와 가동일수를 입력하면 1인 1일 임금을 최소 기준 '+won(mn)+'과 비교합니다.');
+  else if(r.dailyWage>=r.minDaily-1e-6) h+=chk('ok','충족','1인 1일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+' 이상입니다. (선택 상품 1일 기준가격 '+won(r.priceBase/r.days)+' × 75% ÷ 투입 인력 '+r.staff+'명)');
+  else h+=chk('bad','미달','1인 1일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+'보다 낮습니다. 관리사 인건비, 인원 또는 가동일수를 확인하세요.');
   if(S.ratio<75) h+=chk('bad','확인','인건비율이 75% 미만이면 관리·운영비가 서비스 가격의 25%를 넘을 수 있습니다.');
   else h+=chk('ok','충족','관리·운영비 비율 '+pct(r.opsRate)+'로 25% 이내입니다.');
-  if(r.util>1+1e-9) h+=chk('warn','주의','필요 서비스 인일이 가용 인일의 '+pct(r.util)+'입니다. 입력한 인건비율과 상품 구성이 맞지 않거나 관리사 수가 부족합니다.');
-  else h+=chk('ok','참고','관리사 가동률은 '+pct(r.util)+'입니다. (필요 인일 ÷ 가용 인일)');
+  if(r.hasHeads){
+    if(r.util>1+1e-9) h+=chk('warn','주의','필요 서비스 인일이 가용 인일의 '+pct(r.util)+'입니다. 입력한 인건비율과 상품 구성이 맞지 않거나 관리사 수가 부족합니다.');
+    else h+=chk('ok','참고','관리사 가동률은 '+pct(r.util)+'입니다. (필요 인일 ÷ 가용 인일)');
+  }
+  if(S.wageH+r.ceoWage>r.ops+1e-6) h+=chk('warn','참고','본사 직원·대표이사 급여 '+won(S.wageH+r.ceoWage)+'이 바우처 운영비 재원 '+won(r.ops)+'보다 큽니다. 초과분은 일반·교육원 매출 등 다른 재원에서 충당되는 구조입니다.');
   if(S.who!=='일반') h+=chk('warn','참고','인정제공인력은 시·군·구 인정이 필요하고, 바우처 가격이 일반 대비 감산됩니다. 임금 기준도 해당 구분 가격의 75%로 계산했습니다.');
   $('checks').innerHTML=h;
 
@@ -428,7 +465,7 @@ function renderVoucher(){
   rows.sort(function(a,b){return a-b;});
   var t='<tr><th>인건비율</th><th>바우처 매출</th><th>관리·운영비</th><th>건수</th></tr>';
   rows.forEach(function(x){
-    var rev=S.n*S.wage/(x/100), cnt=r.price>0?rev/r.price:0;
+    var rev=r.totalWage/(x/100), cnt=r.price>0?rev/r.price:0;
     t+='<tr'+(x===S.ratio?' class="cur"':'')+'><td>'+num(x)+'%'+(x<75?' (75% 미만)':'')+'</td><td>'+won(rev)+'</td><td>'+won(rev-r.totalWage)+'</td><td>'+num(cnt,1)+'건</td></tr>';
   });
   $('sens').innerHTML=t;
@@ -488,34 +525,77 @@ function renderTiles(list){
 }
 
 /* ---- 전체 화면 ---- */
-function renderAll(list){
-  var a=aggregate(list);
-  var t='<tr><th>사업장</th><th>관리사</th><th>총 인건비</th><th>바우처 매출</th><th>일반</th><th>교육원</th><th>합계</th><th>인건비율</th><th>일 임금 / 최소</th><th>임금 기준</th></tr>';
-  list.forEach(function(x,i){
-    var s=x.s, r=x.r, ok=x.wageOk&&x.ratioOk;
-    t+='<tr><td><button type="button" class="lnk" data-view="'+i+'">'+esc(s.name||'사업장')+'</button></td><td>'+s.n+'명</td><td>'+won(r.totalWage)+'</td><td>'+won(r.rev)+'</td><td>'+(s.useG?won(x.g):'-')+'</td><td>'+(s.useE?won(x.e):'-')+'</td><td><b>'+won(x.total)+'</b></td><td>'+num(s.ratio)+'%</td><td>'+won(r.dailyWage)+' / '+won(r.minDaily)+'</td><td><span class="pill '+(ok?'ok':'bad')+'">'+(ok?'충족':'미달')+'</span></td></tr>';
+function buildGrid(){
+  var t='<tr><th>사업장</th><th>관리사 인건비</th><th>본사 인건비</th><th>강사 인건비</th><th>대표이사 급여 (법인)</th><th>인건비율 (%)</th><th>관리사 수 (명, 선택)</th><th>바우처 매출 예상</th></tr>';
+  P.sites.forEach(function(s,i){
+    function inp(k,cls){return '<td><input type="number" min="0" step="'+(k==='ratio'?'0.5':(k==='n'?'1':'10000'))+'" data-site="'+i+'" data-k="'+k+'" value="'+s[k]+'" aria-label="'+esc(s.name||'사업장')+' '+k+'"'+(cls?' class="'+cls+'"':'')+'></td>';}
+    t+='<tr><td><button type="button" class="lnk" data-view="'+i+'">'+esc(s.name||'사업장')+'</button></td>'+inp('total')+inp('wageH')+inp('wageE')+inp('wageCEO')+inp('ratio','pc')+inp('n','pc')+'<td><b id="gv-'+i+'"></b></td></tr>';
   });
-  var aggOk=a.wageOk&&a.ratioOk;
-  t+='<tr class="cur"><td>전체 합산</td><td>'+a.n+'명</td><td>'+won(a.wage)+'</td><td>'+won(a.rev)+'</td><td>'+won(a.g)+'</td><td>'+won(a.e)+'</td><td>'+won(a.total)+'</td><td>'+(a.rev>0?(a.ratio*100).toFixed(1):'0')+'%</td><td>'+won(a.dailyWage)+' / '+won(a.minDaily)+'</td><td><span class="pill '+(aggOk?'ok':'bad')+'">'+(aggOk?'충족':'미달')+'</span></td></tr>';
+  t+='<tr class="cur"><td>합계</td><td id="gs-total"></td><td id="gs-wageH"></td><td id="gs-wageE"></td><td id="gs-wageCEO"></td><td id="gs-ratio"></td><td id="gs-n"></td><td id="gs-rev"></td></tr>';
+  $('in-grid').innerHTML=t;
+}
+function refreshGrid(list){
+  var sm={total:0,wageH:0,wageE:0,wageCEO:0,rev:0};
+  list.forEach(function(x,i){
+    var el=$('gv-'+i); if(el) el.textContent=won(x.r.rev);
+    sm.total+=x.s.total; sm.wageH+=x.s.wageH; sm.wageE+=x.s.wageE; sm.wageCEO+=x.s.wageCEO; sm.rev+=x.r.rev;
+  });
+  ['total','wageH','wageE','wageCEO'].forEach(function(k){var el=$('gs-'+k); if(el) el.textContent=won(sm[k]);});
+  var rt=$('gs-ratio'); if(rt) rt.textContent=sm.rev>0?(sm.total/sm.rev*100).toFixed(1)+'%':'-';
+  var rv=$('gs-rev'); if(rv) rv.textContent=won(sm.rev);
+  var gn=$('gs-n'); if(gn) gn.textContent=list.reduce(function(a,x){return a+x.s.n;},0)+'명';
+}
+function pillFor(x){
+  if(!x.ratioOk || x.wageOk===false) return '<span class="pill bad">미달</span>';
+  if(x.wageOk===null) return '<span class="pill na">인원 미입력</span>';
+  return '<span class="pill ok">충족</span>';
+}
+function renderAll(list){
+  refreshGrid(list);
+  var a=aggregate(list);
+  var t='<tr><th>사업장</th><th>바우처 매출</th><th>일반</th><th>교육원</th><th>총매출</th><th>총 인건비 (4종)</th><th>인건비 차감 후</th><th>1인 1일 임금 / 최소</th><th>임금 기준</th></tr>';
+  list.forEach(function(x,i){
+    var s=x.s, r=x.r;
+    var dw = r.hasHeads ? won(r.dailyWage)+' / '+won(r.minDaily) : '- / '+won(r.minDaily);
+    t+='<tr><td><button type="button" class="lnk" data-view="'+i+'">'+esc(s.name||'사업장')+'</button></td><td>'+won(r.rev)+'</td><td>'+(s.useG?won(x.g):'-')+'</td><td>'+(s.useE?won(x.e):'-')+'</td><td><b>'+won(x.total)+'</b></td><td>'+won(r.allWage)+'</td><td>'+won(x.profit)+'</td><td>'+dw+'</td><td>'+pillFor(x)+'</td></tr>';
+  });
+  var aggBad = !a.ratioOk || a.wageOk===false;
+  var aggPill = aggBad ? '<span class="pill bad">미달</span>' : (a.wageOk===null ? '<span class="pill na">인원 미입력</span>' : '<span class="pill ok">충족</span>');
+  t+='<tr class="cur"><td>전체 합산</td><td>'+won(a.rev)+'</td><td>'+won(a.g)+'</td><td>'+won(a.e)+'</td><td>'+won(a.total)+'</td><td>'+won(a.all)+'</td><td>'+won(a.profit)+'</td><td>'+(a.md>0?won(a.dailyWage)+' / '+won(a.minDaily):'-')+'</td><td>'+aggPill+'</td></tr>';
   $('all-table').innerHTML=t;
 
-  var fails=list.filter(function(x){return !(x.wageOk&&x.ratioOk);});
+  var fails=list.filter(function(x){return !x.ratioOk || x.wageOk===false;});
   var h='';
-  if(aggOk && !fails.length) h+=chk('ok','충족','전체 합산과 모든 사업장이 임금·운영비 기준을 충족합니다.');
-  else if(aggOk) h+=chk('warn','사업장별 미달','전체 합산으로는 기준을 충족하지만 '+fails.length+'개 사업장은 미달입니다. 합산이 맞아도 사업장별로 따로 확인해야 합니다.');
+  if(!aggBad && !fails.length) h+=chk('ok','충족','전체 합산과 모든 사업장이 임금·운영비 기준을 충족합니다.'+(a.wageOk===null?' (관리사 수·가동일수를 입력한 사업장이 없어 일 임금은 점검하지 못했습니다.)':''));
+  else if(!aggBad) h+=chk('warn','사업장별 미달','전체 합산으로는 기준을 충족하지만 '+fails.length+'개 사업장은 미달입니다. 합산이 맞아도 사업장별로 따로 확인해야 합니다.');
   else h+=chk('bad','미달','전체 합산으로도 임금 또는 운영비 기준에 미달합니다.');
   fails.forEach(function(x){
     var why=[];
-    if(!x.wageOk) why.push('일 임금 '+won(x.r.dailyWage)+' < 최소 '+won(x.r.minDaily)+' (부족 '+won(x.r.minDaily-x.r.dailyWage)+'/일)');
+    if(x.wageOk===false) why.push('1인 1일 임금 '+won(x.r.dailyWage)+' < 최소 '+won(x.r.minDaily)+' (부족 '+won(x.r.minDaily-x.r.dailyWage)+'/일)');
     if(!x.ratioOk) why.push('인건비율 '+num(x.s.ratio)+'% (75% 미만)');
     h+=chk('bad',esc(x.s.name||'사업장'),why.join(' · '));
   });
   list.forEach(function(x){
-    if(x.r.util>1+1e-9) h+=chk('warn',esc(x.s.name||'사업장'),'필요 서비스 인일이 가용 인일의 '+pct(x.r.util)+'입니다. 인건비율·상품 구성 또는 관리사 수를 확인하세요.');
+    if(x.r.hasHeads && x.r.util>1+1e-9) h+=chk('warn',esc(x.s.name||'사업장'),'필요 서비스 인일이 가용 인일의 '+pct(x.r.util)+'입니다. 인건비율·상품 구성 또는 관리사 수를 확인하세요.');
   });
   $('all-checks').innerHTML=h;
 }
-
+function renderPL(x){
+  var r=x.r, s=x.s, t='';
+  function row(label,val,note,cls){t+='<tr'+(cls?' class="'+cls+'"':'')+'><td>'+label+'</td><td>'+won(val)+'</td><td style="text-align:left;color:var(--muted)">'+(note||'')+'</td></tr>';}
+  t+='<tr><th>항목</th><th>월 금액</th><th style="text-align:left">비고</th></tr>';
+  row('바우처 매출',r.rev,'관리사 인건비(바우처분) ÷ 인건비율');
+  row('일반 매출',x.g,s.useG?'':'미사용');
+  row('교육원 매출',x.e,s.useE?'':'미사용');
+  row('총매출',x.total,'','cur');
+  row('− 관리사 인건비',s.total,'');
+  row('− 교육원 강사 인건비',r.eduWage,'');
+  row('− 본사 직원 인건비',r.hqWage,'');
+  if(s.corp||r.ceoWage>0) row('− 대표이사 급여',r.ceoWage,'법인');
+  row('− 사업주 4대보험·퇴직충당금',r.er,'총 인건비 × '+num(s.er)+'%');
+  row('인건비 차감 후',x.profit,'임차료·기타 경비 제외','cur');
+  $('pl').innerHTML=t;
+}
 /* ---- 탭·화면 전환 ---- */
 function renderTabs(){
   var h='<button type="button" class="tab'+(P.cur==='all'?' on':'')+'" data-view="all">전체</button>';
@@ -526,6 +606,7 @@ function renderTabs(){
 function selectView(v){
   P.cur=v;
   if(v!=='all'){S=P.sites[v]; setInputs(); fillPer(); swState(); renderG(); renderE();}
+  if(v==='all') buildGrid();
   $('view-all').hidden=(v!=='all'); $('view-site').hidden=(v==='all');
   $('del-site').hidden=(P.sites.length<2);
   renderTabs(); update();
@@ -538,7 +619,7 @@ function update(){
     renderTiles(list); renderAll(list);
   }else{
     $('scope').textContent='범위: '+(S.name||'사업장')+' (사업장 '+(P.cur+1)+'/'+P.sites.length+')';
-    renderVoucher(); renderTiles([list[P.cur]]);
+    renderVoucher(); renderPL(list[P.cur]); renderTiles([list[P.cur]]);
   }
 }
 
@@ -554,6 +635,16 @@ $('tabs').addEventListener('click',function(ev){
   if(t.id==='add-site'){P.sites.push(newSite('사업장 '+(P.sites.length+1))); selectView(P.sites.length-1); return;}
   var v=t.getAttribute('data-view'); if(v==null) return;
   selectView(v==='all'?'all':+v);
+});
+$('in-grid').addEventListener('input',function(ev){
+  var t=ev.target, i=t.getAttribute('data-site'); if(i==null) return;
+  var v=parseFloat(t.value); P.sites[+i][t.getAttribute('data-k')]=isNaN(v)?0:v;
+  if(t.getAttribute('data-k')==='wageCEO' && v>0) P.sites[+i].corp=true;
+  update();
+});
+$('in-grid').addEventListener('click',function(ev){
+  var t=ev.target.closest('button'); if(!t) return;
+  var v=t.getAttribute('data-view'); if(v!=null) selectView(+v);
 });
 $('all-table').addEventListener('click',function(ev){
   var t=ev.target.closest('button'); if(!t) return;
@@ -578,6 +669,11 @@ function swState(){
   $('sw-g-t').textContent=S.useG?'사용 중':'사용 안 함';
   $('sw-e-t').textContent=S.useE?'사용 중':'사용 안 함';
 }
+$('sw-corp').addEventListener('change',function(e){
+  S.corp=e.target.checked;
+  if(!S.corp){S.wageCEO=0; $('in-ceo').value=0;}
+  $('ceo-wrap').hidden=!S.corp; $('sw-corp-t').textContent=S.corp?'법인':'개인사업자'; update();
+});
 $('sw-g').addEventListener('change',function(e){S.useG=e.target.checked; swState(); renderG(); update();});
 $('sw-e').addEventListener('change',function(e){S.useE=e.target.checked; swState(); renderE(); update();});
 
