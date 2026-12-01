@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>산후도우미 매출 시뮬레이터 v1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 상단 요약 타일 → 바우처(기본) 패널 → 일반·교육원(선택) 패널. 인건비 입력이 모든 계산의 출발점 */
+:root{
+  --bg:#f4f6f5; --surface:#ffffff; --ink:#1b2624; --muted:#5d6b68; --line:#d9e0de;
+  --v:#0f6b6b; --g:#b4730f; --e:#4a5fa8; --ok:#1f7a45; --warn:#b4730f; --bad:#b3261e;
+  --soft:#eef3f2;
+  --font:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121a19; --surface:#1a2523; --ink:#e6eeec; --muted:#98a9a5; --line:#2c3b38;
+    --v:#4fc3bd; --g:#e0a64f; --e:#8fa2e6; --ok:#5ccb8b; --warn:#e0a64f; --bad:#ff8a80; --soft:#213030;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121a19; --surface:#1a2523; --ink:#e6eeec; --muted:#98a9a5; --line:#2c3b38;
+  --v:#4fc3bd; --g:#e0a64f; --e:#8fa2e6; --ok:#5ccb8b; --warn:#e0a64f; --bad:#ff8a80; --soft:#213030;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 56px;display:flex;flex-direction:column;gap:18px}
+header h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);font-size:13px}
+.tiles{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .n{font-size:22px;font-weight:700;white-space:nowrap}
+.tile .s{font-size:12px;color:var(--muted)}
+.tile.total{border-color:var(--v);box-shadow:inset 4px 0 0 var(--v)}
+.tile.total .n{font-size:26px}
+.tile.off .n{color:var(--muted);font-weight:500;font-size:16px}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft);margin-top:6px}
+.bar span{display:block;height:100%}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:16px}
+.panel h2{font-size:17px;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.panel .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cite{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input[type=number],input[type=text],select{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px}
+input:focus-visible,select:focus-visible,button:focus-visible,.sw input:focus-visible+.slider{outline:2px solid var(--v);outline-offset:2px}
+.hint{font-size:12px;color:var(--muted)}
+.sub{font-size:13px;font-weight:700;margin:2px 0 -4px}
+.mix{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kv{background:var(--soft);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kv .k{font-size:12px;color:var(--muted)}
+.kv .v{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.kv .s{font-size:12px;color:var(--muted)}
+.kv.main{background:transparent;border:1px solid var(--v)}
+.kv.main .v{color:var(--v);font-size:20px}
+.checks{display:flex;flex-direction:column;gap:8px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.chk b{flex:none;font-size:11px;padding:2px 8px;border-radius:99px;color:#fff;margin-top:1px}
+.chk.ok b{background:var(--ok)} .chk.warn b{background:var(--warn)} .chk.bad b{background:var(--bad)}
+.chk.ok b,.chk.warn b,.chk.bad b{color:#fff}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+tr.cur td{background:var(--soft);font-weight:700}
+.sw{position:relative;display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:44px;height:24px;margin:0;cursor:pointer}
+.slider{width:44px;height:24px;border-radius:99px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.slider::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+.slider{background:var(--v)}
+.sw input:checked+.slider::after{transform:translateX(20px)}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:minmax(120px,2fr) minmax(90px,1fr) minmax(90px,1fr) minmax(90px,1fr) auto;gap:8px;align-items:end}
+.row.e{grid-template-columns:minmax(120px,2fr) minmax(80px,.8fr) minmax(80px,.8fr) minmax(90px,1fr) minmax(90px,1fr) auto}
+.row .amt{font-weight:700;text-align:right;padding:8px 0;white-space:nowrap}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 12px;min-height:38px;cursor:pointer}
+button:hover{border-color:var(--v)}
+button.x{color:var(--bad);padding:8px 10px}
+.rowhead{display:grid;font-size:12px;color:var(--muted);gap:8px}
+.disabled-note{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:12px}
+footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+@media (max-width:720px){
+  .tiles{grid-template-columns:1fr 1fr}
+  .tile.total{grid-column:1/-1}
+  .row,.row.e{grid-template-columns:1fr 1fr}
+  .row .amt{grid-column:1/-1;text-align:left;padding:0}
+  .rowhead{display:none}
+}
+@media (prefers-reduced-motion:reduce){.slider,.slider::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>산후도우미 매출 시뮬레이터 <span class="tag">v1.0</span></h1>
+    <p>관리사 인건비를 입력하면 바우처 매출을 산출하고, 일반·교육원 매출은 있을 때만 켜서 합산합니다. 금액 단위는 원, 기간은 1개월 기준입니다.</p>
+  </header>
+
+  <section class="tiles" aria-label="월 예상 매출 요약">
+    <div class="tile total"><span class="k">월 예상 총매출</span><span class="n" id="t-total">0원</span><span class="s" id="t-year">연 환산 0원</span>
+      <div class="bar" id="t-bar" aria-hidden="true"></div></div>
+    <div class="tile"><span class="k">바우처 매출</span><span class="n" id="t-v">0원</span><span class="s" id="t-vs"></span></div>
+    <div class="tile" id="tile-g"><span class="k">일반 매출 (바우처 외)</span><span class="n" id="t-g">미사용</span><span class="s" id="t-gs"></span></div>
+    <div class="tile" id="tile-e"><span class="k">교육원 매출</span><span class="n" id="t-e">미사용</span><span class="s" id="t-es"></span></div>
+  </section>
+
+  <!-- 1. 바우처 -->
+  <section class="panel" aria-labelledby="h-v">
+    <div class="head">
+      <h2 id="h-v">바우처 매출 <span class="tag">기본</span></h2>
+      <span class="cite">근거: 2026 산모·신생아 건강관리 지원사업 안내 p.49~52, p.88, p.101~104</span>
+    </div>
+
+    <p class="sub">① 관리사 인건비 입력</p>
+    <div class="grid">
+      <label class="f" for="in-n">관리사 수 (명)<input id="in-n" type="number" min="0" step="1"></label>
+      <label class="f" for="in-wage">1인당 월 임금 (원, 세전 지급액)<input id="in-wage" type="number" min="0" step="10000"></label>
+      <label class="f" for="in-days">1인당 월 가동일수 (일)<input id="in-days" type="number" min="1" max="31" step="1"></label>
+      <label class="f" for="in-ratio">인건비율 (인건비 ÷ 바우처 매출, %)<input id="in-ratio" type="number" min="1" max="100" step="0.5"></label>
+      <label class="f" for="in-er">사업주 4대보험·퇴직충당금 (인건비 대비 %)<input id="in-er" type="number" min="0" max="100" step="0.1"></label>
+    </div>
+    <p class="hint">지침상 제공인력 임금은 일반(표준) 가격의 75% 이상, 관리·운영비는 서비스 가격의 25% 이내입니다(p.88). 인건비율 75%는 규정 하한을 정확히 맞춘 경우이고, 임금을 더 주는 사무소는 실제 비율을 입력하세요. 사업주 4대보험·퇴직충당금은 운영비에 포함됩니다.</p>
+
+    <p class="sub">② 대표 상품 선택</p>
+    <div class="grid">
+      <label class="f" for="in-who">제공인력 구분
+        <select id="in-who"><option value="일반">일반 제공인력</option><option value="표준">시·군·구 인정 제공인력(표준)</option><option value="가족">시·군·구 인정 제공인력(가족)</option></select></label>
+      <label class="f" for="in-type">태아 유형 · 출산 순위 · 투입 인력<select id="in-type"></select></label>
+      <label class="f" for="in-per">서비스 기간<select id="in-per"></select></label>
+      <label class="f" for="in-opt">자율 가격 가산 (%, 일반만 0~5)<input id="in-opt" type="number" min="0" max="5" step="0.5"></label>
+    </div>
+
+    <p class="sub">③ 소득 유형 구성비 (정부지원금 평균 산출용)</p>
+    <div class="mix">
+      <label class="f" for="in-m1">가형 · 자격확인 (%)<input id="in-m1" type="number" min="0" max="100" step="1"></label>
+      <label class="f" for="in-m2">통합형 · 소득 150% 이하 (%)<input id="in-m2" type="number" min="0" max="100" step="1"></label>
+      <label class="f" for="in-m3">라형 · 150% 초과 예외지원 (%)<input id="in-m3" type="number" min="0" max="100" step="1"></label>
+    </div>
+    <p class="hint" id="mix-note"></p>
+
+    <p class="sub">산출 결과 (월)</p>
+    <div class="out">
+      <div class="kv"><span class="k">총 인건비</span><span class="v" id="o-wage"></span><span class="s" id="o-wage-s"></span></div>
+      <div class="kv main"><span class="k">예상 바우처 매출</span><span class="v" id="o-rev"></span><span class="s" id="o-rev-s"></span></div>
+      <div class="kv"><span class="k">정부지원금 매출</span><span class="v" id="o-gov"></span><span class="s" id="o-gov-s"></span></div>
+      <div class="kv"><span class="k">본인부담금 매출</span><span class="v" id="o-self"></span><span class="s" id="o-self-s"></span></div>
+      <div class="kv"><span class="k">건당 서비스 가격</span><span class="v" id="o-price"></span><span class="s" id="o-price-s"></span></div>
+      <div class="kv"><span class="k">월 예상 서비스 건수</span><span class="v" id="o-cnt"></span><span class="s" id="o-cnt-s"></span></div>
+      <div class="kv"><span class="k">관리·운영비 (매출 − 인건비)</span><span class="v" id="o-ops"></span><span class="s" id="o-ops-s"></span></div>
+      <div class="kv"><span class="k">운영비에서 사업주 부담분 차감 후</span><span class="v" id="o-net"></span><span class="s" id="o-net-s"></span></div>
+    </div>
+
+    <div class="checks" id="checks"></div>
+
+    <p class="sub">인건비율별 바우처 매출 (같은 인건비 기준)</p>
+    <div class="tblwrap"><table id="sens"></table></div>
+  </section>
+
+  <!-- 2. 일반 -->
+  <section class="panel" aria-labelledby="h-g">
+    <div class="head">
+      <h2 id="h-g">일반 매출 <span class="tag">선택 · 바우처 외</span></h2>
+      <label class="sw"><input id="sw-g" type="checkbox"><span class="slider"></span><span id="sw-g-t">사용 안 함</span></label>
+    </div>
+    <div id="g-body"></div>
+  </section>
+
+  <!-- 3. 교육원 -->
+  <section class="panel" aria-labelledby="h-e">
+    <div class="head">
+      <h2 id="h-e">교육원 매출 <span class="tag">선택 · 관리사 교육기관</span></h2>
+      <label class="sw"><input id="sw-e" type="checkbox"><span class="slider"></span><span id="sw-e-t">사용 안 함</span></label>
+    </div>
+    <div id="e-body"></div>
+  </section>
+
+  <footer>
+    <span>가격·정부지원금은 지침 [참고 2]와 인정제공인력 표(p.101~104)의 2026년 수치이며, 서비스 이용개시일 기준 가격이 적용됩니다.</span>
+    <span>부가가치세 과세·면세 구분과 세무 처리는 이 화면에서 판단하지 않습니다. 매출 구분별로 현행 법령을 확인해 반영하세요.</span>
+  </footer>
+</div>
+
+<script>
+/* ---- 2026 지침 데이터 (단위: 천원). 순서: [단축, 표준, 연장] ---- */
+var TYPES = {
+  A1:{label:'단태아 · 첫째아',staff:1,days:[5,10,15]},
+  A2:{label:'단태아 · 둘째아',staff:1,days:[10,15,20]},
+  A3:{label:'단태아 · 셋째아 이상',staff:1,days:[10,15,20]},
+  B1:{label:'쌍태아(중증+단태아) · 인력 1명',staff:1,days:[10,15,20]},
+  B2:{label:'쌍태아(중증+단태아) · 인력 2명',staff:2,days:[10,15,20]},
+  C1:{label:'삼태아(중증+쌍태아) · 인력 2명',staff:2,days:[15,25,40]},
+  C2:{label:'삼태아(중증+쌍태아) · 인력 3명',staff:3,days:[15,25,40]},
+  D1:{label:'사태아 이상(중증+삼태아 이상) · 인력 2명',staff:2,days:[15,25,40]},
+  D2:{label:'사태아 이상(중증+삼태아 이상) · 인력 4명',staff:4,days:[15,25,40]}
+};
+var PRICE = {
+  "일반":{A1:[732,1464,2196],A2:[1464,2196,2928],A3:[1464,2196,2928],B1:[1832,2748,3664],B2:[2848,4272,5696],C1:[5544,9240,14784],C2:[6408,10680,17088],D1:[5976,9960,15936],D2:[8544,14240,22784]},
+  "표준":{A1:[659,1318,1976],A2:[1318,1976,2635],A3:[1318,1976,2635],B1:[1649,2473,3298],B2:[2563,3845,5126],C1:[4990,8316,13306],C2:[5767,9612,15379],D1:[5378,8964,14342],D2:[7690,12816,20506]},
+  "가족":{A1:[329,659,988],A2:[659,988,1318],A3:[659,988,1318],B1:[824,1237,1649],B2:[1282,1922,2563],C1:[2495,4158,6653],C2:[2884,4806,7690],D1:[2689,4482,7171],D2:[3845,6408,10253]}
+};
+/* GOV[구분][유형] = {가:[..], 통:[..], 라:[..]} */
+var GOV = {
+ "일반":{
+  A1:{가:[659,1165,1525],통:[569,1002,1303],라:[456,764,1035]},
+  A2:{가:[1345,1794,2094],통:[1165,1525,1767],라:[943,1193,1440]},
+  A3:{가:[1374,1838,2154],통:[1195,1548,1797],라:[973,1236,1499]},
+  B1:{가:[1758,2357,2771],통:[1572,2050,2436],라:[1274,1605,1952]},
+  B2:{가:[2614,3478,4289],통:[2369,3165,3915],라:[2004,2698,3353]},
+  C1:{가:[5431,8303,12088],통:[4983,7368,11039],라:[4253,6337,9540]},
+  C2:{가:[6278,9596,13968],통:[5759,8514,12755],라:[4914,7321,11020]},
+  D1:{가:[5854,8952,13035],통:[5372,7946,11906],라:[4586,6836,10293]},
+  D2:{가:[8369,12789,18604],통:[7674,11338,16978],라:[6542,9740,14655]}},
+ "표준":{
+  A1:{가:[593,1049,1373],통:[512,902,1172],라:[411,687,932]},
+  A2:{가:[1210,1614,1885],통:[1049,1373,1590],라:[848,1074,1296]},
+  A3:{가:[1237,1654,1938],통:[1076,1393,1618],라:[876,1112,1350]},
+  B1:{가:[1582,2121,2493],통:[1415,1845,2193],라:[1147,1444,1757]},
+  B2:{가:[2352,3130,3860],통:[2132,2849,3524],라:[1803,2428,3018]},
+  C1:{가:[4888,7473,10879],통:[4485,6631,9935],라:[3828,5703,8586]},
+  C2:{가:[5650,8637,12572],통:[5183,7662,11479],라:[4422,6589,9918]},
+  D1:{가:[5269,8057,11731],통:[4835,7151,10715],라:[4127,6153,9264]},
+  D2:{가:[7532,11510,16744],통:[6906,10204,15281],라:[5887,8766,13190]}},
+ "가족":{
+  A1:{가:[296,524,686],통:[256,451,586],라:[205,344,466]},
+  A2:{가:[605,807,942],통:[524,686,795],라:[424,537,648]},
+  A3:{가:[618,827,969],통:[538,697,809],라:[438,556,675]},
+  B1:{가:[791,1061,1247],통:[707,922,1096],라:[573,722,879]},
+  B2:{가:[1176,1565,1930],통:[1066,1424,1762],라:[902,1214,1509]},
+  C1:{가:[2444,3737,5439],통:[2242,3316,4967],라:[1914,2852,4293]},
+  C2:{가:[2825,4318,6286],통:[2592,3831,5740],라:[2211,3294,4959]},
+  D1:{가:[2634,4028,5866],통:[2418,3576,5358],라:[2064,3076,4632]},
+  D2:{가:[3766,5755,8372],통:[3453,5102,7640],라:[2944,4383,6595]}}
+};
+var PER = ['단축형','표준형','연장형'];
+var WAGE_MIN_RATE = 0.75;   /* 임금 ≥ 표준가격의 75% (p.88) */
+var OPS_MAX_RATE = 0.25;    /* 관리·운영비 ≤ 25% (p.88) */
+
+/* ---- 계산 (순수 함수) ---- */
+function calc(s){
+  var tp = TYPES[s.type], pi = s.per;
+  var priceBase = PRICE[s.who][s.type][pi]*1000;
+  var opt = (s.who==='일반') ? Math.min(Math.max(s.opt,0),5)/100 : 0;
+  var price = Math.round(priceBase*(1+opt));
+  var days = tp.days[pi], staff = tp.staff;
+  var msum = s.m1+s.m2+s.m3, w1=0,w2=0,w3=0;
+  if(msum>0){w1=s.m1/msum;w2=s.m2/msum;w3=s.m3/msum;}
+  var g = GOV[s.who][s.type];
+  var gov = (g.가[pi]*w1+g.통[pi]*w2+g.라[pi]*w3)*1000;
+  var self = price-gov;
+  var totalWage = s.n*s.wage;
+  var ratio = s.ratio/100;
+  var rev = ratio>0 ? totalWage/ratio : 0;
+  var cnt = price>0 ? rev/price : 0;
+  var needMd = cnt*days*staff;                 /* 필요 서비스 인일 */
+  var availMd = s.n*s.days;                    /* 가용 인일 */
+  var dailyWage = s.days>0 ? s.wage/s.days : 0;
+  var dailyBase = priceBase/days;              /* 가산 전 1일 가격 */
+  var minDaily = WAGE_MIN_RATE*dailyBase/staff;
+  var er = totalWage*s.er/100;
+  return {price:price,priceBase:priceBase,days:days,staff:staff,gov:gov,self:self,
+    totalWage:totalWage,rev:rev,cnt:cnt,needMd:needMd,availMd:availMd,util:availMd>0?needMd/availMd:0,
+    dailyWage:dailyWage,minDaily:minDaily,ops:rev-totalWage,er:er,net:rev-totalWage-er,
+    govRev:cnt*gov,selfRev:cnt*self,msum:msum,opsRate:rev>0?(rev-totalWage)/rev:0};
+}
+function sumRows(rows){return rows.reduce(function(a,r){return a+(+r.price||0)*(+r.qty||0);},0);}
+function sumEdu(rows){return rows.reduce(function(a,r){return a+(+r.times||0)*(+r.head||0)*(+r.fee||0);},0);}
+
+/* ---- 상태 ---- */
+var DEFAULT = {
+  n:5, wage:2196000, days:20, ratio:75, er:0,
+  who:'일반', type:'A1', per:1, opt:0, m1:0, m2:100, m3:0,
+  useG:false, useE:false,
+  g:[{name:'부가서비스 (예: 추가 일수·시간)',price:0,qty:0}],
+  e:[{name:'신규자 과정 (60시간)',times:1,head:30,fee:250000},{name:'경력자 과정 (40시간)',times:0,head:30,fee:200000}]
+};
+var S = JSON.parse(JSON.stringify(DEFAULT));
+try{var raw=localStorage.getItem('sanhu-sim-v1'); if(raw){var p=JSON.parse(raw); if(p&&p.type&&TYPES[p.type]) S=Object.assign(S,p);}}catch(e){}
+function save(){try{localStorage.setItem('sanhu-sim-v1',JSON.stringify(S));}catch(e){}}
+
+var $=function(id){return document.getElementById(id);};
+var won=function(v){return Math.round(v).toLocaleString('ko-KR')+'원';};
+var num=function(v,d){return (+v).toLocaleString('ko-KR',{maximumFractionDigits:d==null?1:d,minimumFractionDigits:0});};
+var pct=function(v){return (v*100).toFixed(1)+'%';};
+
+function buildSelects(){
+  var t=$('in-type'); t.innerHTML='';
+  Object.keys(TYPES).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=TYPES[k].label;t.appendChild(o);});
+  fillPer();
+}
+function fillPer(){
+  var p=$('in-per'); p.innerHTML='';
+  var tp=TYPES[S.type];
+  PER.forEach(function(nm,i){var o=document.createElement('option');o.value=i;o.textContent=nm+' ('+tp.days[i]+'일)';p.appendChild(o);});
+  p.value=S.per;
+}
+function bindNum(id,key){
+  var el=$(id); el.value=S[key];
+  el.addEventListener('input',function(){var v=parseFloat(el.value); S[key]=isNaN(v)?0:v; update();});
+}
+
+function chk(cls,tag,msg){return '<div class="chk '+cls+'"><b>'+tag+'</b><span>'+msg+'</span></div>';}
+
+function renderVoucher(){
+  var r=calc(S);
+  $('o-wage').textContent=won(r.totalWage);
+  $('o-wage-s').textContent=S.n+'명 × '+won(S.wage)+' / 일 임금 '+won(r.dailyWage);
+  $('o-rev').textContent=won(r.rev);
+  $('o-rev-s').textContent='총 인건비 ÷ 인건비율 '+num(S.ratio)+'%';
+  $('o-gov').textContent=won(r.govRev);
+  $('o-gov-s').textContent='건당 평균 '+won(r.gov);
+  $('o-self').textContent=won(r.selfRev);
+  $('o-self-s').textContent='건당 평균 '+won(r.self)+' (부가세 면제, 지침 p.50)';
+  $('o-price').textContent=won(r.price);
+  var perTxt=PER[S.per]+' '+r.days+'일'+(r.staff>1?' × 인력 '+r.staff+'명':'');
+  $('o-price-s').textContent=perTxt+(S.who==='일반'&&S.opt>0?' / 자율 +'+num(S.opt)+'%':'');
+  $('o-cnt').textContent=num(r.cnt,1)+'건';
+  $('o-cnt-s').textContent='서비스 인일 '+num(r.needMd,0)+' / 가용 인일 '+num(r.availMd,0);
+  $('o-ops').textContent=won(r.ops);
+  $('o-ops-s').textContent='매출 대비 '+pct(r.opsRate);
+  $('o-net').textContent=won(r.net);
+  $('o-net-s').textContent='사업주 부담분 '+won(r.er);
+
+  var h='';
+  var mn=Math.round(r.minDaily);
+  if(r.dailyWage>=r.minDaily) h+=chk('ok','충족','일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+' 이상입니다. (선택 상품 1일 기준가격 '+won(r.priceBase/r.days)+' × 75% ÷ 투입 인력 '+r.staff+'명)');
+  else h+=chk('bad','미달','일 임금 '+won(r.dailyWage)+'이 최소 기준 '+won(mn)+'보다 낮습니다. 월 임금 또는 가동일수를 조정하세요.');
+  if(S.ratio<75) h+=chk('bad','확인','인건비율이 75% 미만이면 관리·운영비가 서비스 가격의 25%를 넘을 수 있습니다.');
+  else h+=chk('ok','충족','관리·운영비 비율 '+pct(r.opsRate)+'로 25% 이내입니다.');
+  if(r.util>1) h+=chk('warn','주의','필요 서비스 인일이 가용 인일의 '+pct(r.util)+'입니다. 입력한 인건비율과 상품 구성이 맞지 않거나 관리사 수가 부족합니다.');
+  else h+=chk('ok','참고','관리사 가동률은 '+pct(r.util)+'입니다. (필요 인일 ÷ 가용 인일)');
+  if(S.who!=='일반') h+=chk('warn','참고','인정제공인력은 시·군·구 인정이 필요하고, 바우처 가격이 일반 대비 감산됩니다. 임금 기준도 해당 구분 가격의 75%로 계산했습니다.');
+  $('checks').innerHTML=h;
+
+  var rows=[70,75,78,80,85,90];
+  if(rows.indexOf(Math.round(S.ratio))<0) rows.push(S.ratio);
+  rows.sort(function(a,b){return a-b;});
+  var t='<tr><th>인건비율</th><th>바우처 매출</th><th>관리·운영비</th><th>건수</th></tr>';
+  rows.forEach(function(x){
+    var rev=S.n*S.wage/(x/100), cnt=rev/r.price;
+    t+='<tr'+(x===S.ratio?' class="cur"':'')+'><td>'+num(x)+'%'+(x<75?' (75% 미만)':'')+'</td><td>'+won(rev)+'</td><td>'+won(rev-r.totalWage)+'</td><td>'+num(cnt,1)+'건</td></tr>';
+  });
+  $('sens').innerHTML=t;
+
+  var ms=r.msum;
+  $('mix-note').textContent = ms===100 ? '구성비 합계 100%입니다.' : (ms>0 ? '합계가 '+num(ms)+'%라서 100%로 환산해 계산합니다.' : '합계가 0%입니다. 한 곳 이상 입력하세요.');
+  return r;
+}
+
+function renderG(){
+  var b=$('g-body');
+  if(!S.useG){b.innerHTML='<div class="disabled-note">일반 매출이 없으면 이대로 두세요. 합계에 포함되지 않습니다. 바우처 서비스 범위 밖에서 이용자가 전액 부담하는 서비스(일수·시간 추가, 다른 가족 돌보기 등, 지침 p.50)나 민간 산후도우미 매출이 있을 때 켭니다.</div>';return;}
+  var h='<div class="rowhead row"><span>항목</span><span>단가 (원)</span><span>월 수량</span><span style="text-align:right">월 매출</span><span></span></div><div class="rows">';
+  S.g.forEach(function(r,i){
+    h+='<div class="row"><label class="f">항목<input type="text" data-g="'+i+'" data-k="name" value="'+esc(r.name)+'"></label>'
+     +'<label class="f">단가 (원)<input type="number" min="0" step="1000" data-g="'+i+'" data-k="price" value="'+r.price+'"></label>'
+     +'<label class="f">월 수량<input type="number" min="0" step="1" data-g="'+i+'" data-k="qty" value="'+r.qty+'"></label>'
+     +'<div class="amt" id="g-amt-'+i+'">'+won((+r.price||0)*(+r.qty||0))+'</div>'
+     +'<button class="x" type="button" data-gdel="'+i+'" aria-label="항목 삭제">삭제</button></div>';
+  });
+  h+='</div><div><button type="button" id="g-add">항목 추가</button></div>';
+  b.innerHTML=h;
+}
+function renderE(){
+  var b=$('e-body');
+  if(!S.useE){b.innerHTML='<div class="disabled-note">교육원을 운영하지 않으면 이대로 두세요. 합계에 포함되지 않습니다. 관리사 양성교육을 운영할 때 켭니다. 수강료는 교육생 자부담이며 지정교육기관이 권장액을 참고해 자율 책정합니다(신규자 25만원, 경력자 20만원, 회당 30명 기준, 지침 p.119 이하).</div>';return;}
+  var h='<div class="rowhead row e"><span>과정</span><span>월 개강 횟수</span><span>회당 인원</span><span>1인당 수강료 (원)</span><span style="text-align:right">월 매출</span><span></span></div><div class="rows">';
+  S.e.forEach(function(r,i){
+    h+='<div class="row e"><label class="f">과정<input type="text" data-e="'+i+'" data-k="name" value="'+esc(r.name)+'"></label>'
+     +'<label class="f">월 개강 횟수<input type="number" min="0" step="0.5" data-e="'+i+'" data-k="times" value="'+r.times+'"></label>'
+     +'<label class="f">회당 인원<input type="number" min="0" step="1" data-e="'+i+'" data-k="head" value="'+r.head+'"></label>'
+     +'<label class="f">1인당 수강료 (원)<input type="number" min="0" step="10000" data-e="'+i+'" data-k="fee" value="'+r.fee+'"></label>'
+     +'<div class="amt" id="e-amt-'+i+'">'+won((+r.times||0)*(+r.head||0)*(+r.fee||0))+'</div>'
+     +'<button class="x" type="button" data-edel="'+i+'" aria-label="과정 삭제">삭제</button></div>';
+  });
+  h+='</div><div><button type="button" id="e-add">과정 추가</button></div><p class="hint">기본 과정 구성은 보건복지부 고시 교육과정(신규자 60시간, 경력자 40시간)입니다. 개강 횟수와 인원은 예시값이니 실제 계획으로 바꾸세요.</p>';
+  b.innerHTML=h;
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+
+function renderTiles(r){
+  var v=r.rev, g=S.useG?sumRows(S.g):0, e=S.useE?sumEdu(S.e):0, tot=v+g+e;
+  $('t-total').textContent=won(tot);
+  $('t-year').textContent='연 환산 '+won(tot*12);
+  $('t-v').textContent=won(v);
+  $('t-vs').textContent='정부 '+won(r.govRev)+' · 본인 '+won(r.selfRev);
+  var tg=$('tile-g'), te=$('tile-e');
+  tg.classList.toggle('off',!S.useG); te.classList.toggle('off',!S.useE);
+  $('t-g').textContent=S.useG?won(g):'미사용'; $('t-gs').textContent=S.useG?S.g.length+'개 항목':'';
+  $('t-e').textContent=S.useE?won(e):'미사용'; $('t-es').textContent=S.useE?S.e.length+'개 과정':'';
+  var bar=$('t-bar');
+  if(tot>0){
+    bar.innerHTML='<span style="width:'+(v/tot*100)+'%;background:var(--v)"></span><span style="width:'+(g/tot*100)+'%;background:var(--g)"></span><span style="width:'+(e/tot*100)+'%;background:var(--e)"></span>';
+  } else bar.innerHTML='';
+}
+
+function update(){
+  save();
+  var r=renderVoucher();
+  renderTiles(r);
+}
+
+/* ---- 이벤트 ---- */
+buildSelects();
+bindNum('in-n','n'); bindNum('in-wage','wage'); bindNum('in-days','days'); bindNum('in-ratio','ratio'); bindNum('in-er','er');
+bindNum('in-opt','opt'); bindNum('in-m1','m1'); bindNum('in-m2','m2'); bindNum('in-m3','m3');
+$('in-who').value=S.who; $('in-type').value=S.type;
+$('in-who').addEventListener('change',function(e){S.who=e.target.value; update();});
+$('in-type').addEventListener('change',function(e){S.type=e.target.value; fillPer(); S.per=+$('in-per').value; update();});
+$('in-per').addEventListener('change',function(e){S.per=+e.target.value; update();});
+
+function swState(){
+  $('sw-g').checked=S.useG; $('sw-e').checked=S.useE;
+  $('sw-g-t').textContent=S.useG?'사용 중':'사용 안 함';
+  $('sw-e-t').textContent=S.useE?'사용 중':'사용 안 함';
+}
+$('sw-g').addEventListener('change',function(e){S.useG=e.target.checked; swState(); renderG(); update();});
+$('sw-e').addEventListener('change',function(e){S.useE=e.target.checked; swState(); renderE(); update();});
+
+$('g-body').addEventListener('input',function(ev){
+  var t=ev.target, i=t.getAttribute('data-g'); if(i==null) return;
+  var k=t.getAttribute('data-k'); S.g[i][k]= k==='name'? t.value : (parseFloat(t.value)||0);
+  var a=$('g-amt-'+i); if(a) a.textContent=won((+S.g[i].price||0)*(+S.g[i].qty||0));
+  update();
+});
+$('g-body').addEventListener('click',function(ev){
+  var t=ev.target;
+  if(t.id==='g-add'){S.g.push({name:'',price:0,qty:0}); renderG(); update();}
+  var d=t.getAttribute&&t.getAttribute('data-gdel');
+  if(d!=null){S.g.splice(+d,1); renderG(); update();}
+});
+$('e-body').addEventListener('input',function(ev){
+  var t=ev.target, i=t.getAttribute('data-e'); if(i==null) return;
+  var k=t.getAttribute('data-k'); S.e[i][k]= k==='name'? t.value : (parseFloat(t.value)||0);
+  var a=$('e-amt-'+i), r=S.e[i]; if(a) a.textContent=won((+r.times||0)*(+r.head||0)*(+r.fee||0));
+  update();
+});
+$('e-body').addEventListener('click',function(ev){
+  var t=ev.target;
+  if(t.id==='e-add'){S.e.push({name:'',times:0,head:30,fee:0}); renderE(); update();}
+  var d=t.getAttribute&&t.getAttribute('data-edel');
+  if(d!=null){S.e.splice(+d,1); renderE(); update();}
+});
+
+swState(); renderG(); renderE(); update();
+</script>
+</body>
+</html>
